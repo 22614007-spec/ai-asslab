@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Pengenalan Alat Laboratorium</title>
+
+<style>
+body {
+    margin: 0;
+    font-family: 'Segoe UI', sans-serif;
+    background: linear-gradient(135deg, #1e3c72, #2a5298);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+}
+
+.container {
+    background: white;
+    width: 90%;
+    max-width: 500px;
+    padding: 30px;
+    border-radius: 20px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+    text-align: center;
+}
+
+h1 {
+    margin-bottom: 20px;
+}
+
+button {
+    background: #2a5298;
+    color: white;
+    border: none;
+    padding: 12px 20px;
+    border-radius: 10px;
+    cursor: pointer;
+    margin-bottom: 20px;
+    font-size: 16px;
+    transition: 0.3s;
+}
+
+button:hover {
+    transform: scale(1.05);
+}
+
+canvas {
+    border-radius: 15px;
+    margin-bottom: 15px;
+}
+
+.result-box {
+    margin-top: 15px;
+    padding: 15px;
+    background: #f4f6f9;
+    border-radius: 15px;
+}
+
+.progress {
+    height: 10px;
+    background: #ddd;
+    border-radius: 10px;
+    overflow: hidden;
+    margin: 10px 0;
+}
+
+.progress-bar {
+    height: 100%;
+    background: #2a5298;
+    width: 0%;
+    transition: width 0.5s;
+}
+
+.alat-name {
+    font-size: 20px;
+    font-weight: bold;
+}
+
+.deskripsi {
+    font-size: 14px;
+    color: #555;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+    <h1>AI Pengenalan Alat Laboratorium</h1>
+    <button onclick="init()">Mulai Kamera</button>
+
+    <div id="webcam-container"></div>
+
+    <div class="result-box" id="result-box" style="display:none;">
+        <div class="alat-name" id="alat-name"></div>
+        <div class="progress">
+            <div class="progress-bar" id="progress-bar"></div>
+        </div>
+        <div id="akurasi"></div>
+        <div class="deskripsi" id="deskripsi"></div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+
+<script>
+
+const URL = "https://teachablemachine.withgoogle.com/models/hs2A_l66H/";
+
+let model, webcam, maxPredictions;
+
+// DATA DESKRIPSI ALAT
+const deskripsiAlat = {
+    "Gelas Kimia": "Digunakan untuk menampung dan mencampur larutan.",
+    "Labu Erlenmeyer": "Digunakan untuk mencampur dan menyimpan larutan.",
+    "Tabung Reaksi": "Untuk melakukan reaksi kimia dalam skala kecil.",
+    "Buret": "Digunakan dalam proses titrasi untuk mengukur volume larutan.",
+    "Pipet Tetes": "Untuk memindahkan cairan dalam jumlah kecil."
+};
+
+async function init() {
+
+    const modelURL = URL + "model.json";
+    const metadataURL = URL + "metadata.json";
+
+    model = await tmImage.load(modelURL, metadataURL);
+    maxPredictions = model.getTotalClasses();
+
+    webcam = new tmImage.Webcam(300, 300, true);
+    await webcam.setup();
+    await webcam.play();
+    window.requestAnimationFrame(loop);
+
+    document.getElementById("webcam-container").innerHTML = "";
+    document.getElementById("webcam-container").appendChild(webcam.canvas);
+}
+
+async function loop() {
+    webcam.update();
+    await predict();
+    window.requestAnimationFrame(loop);
+}
+
+async function predict() {
+    const prediction = await model.predict(webcam.canvas);
+
+    let highest = prediction.reduce((a, b) => 
+        a.probability > b.probability ? a : b
+    );
+
+    const persen = (highest.probability * 100).toFixed(1);
+
+    if (highest.probability > 0.75) {
+
+        document.getElementById("result-box").style.display = "block";
+        document.getElementById("alat-name").innerText = highest.className;
+        document.getElementById("akurasi").innerText = "Akurasi: " + persen + "%";
+        document.getElementById("progress-bar").style.width = persen + "%";
+        document.getElementById("deskripsi").innerText = 
+            deskripsiAlat[highest.className] || "Deskripsi belum tersedia.";
+    }
+}
+
+</script>
+
+</body>
+</html>
